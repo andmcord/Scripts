@@ -1,0 +1,169 @@
+-- LocalScript: RoLua ALL-IN-ONE (Hitbox + ESP + AutoFarm)
+-- Ubicación: StarterGui
+
+repeat task.wait() until game:IsLoaded()
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local localPlayer = Players.LocalPlayer
+local activeHitbox = false
+local activeESP = false
+local activeFarm = false
+local hitboxSize = 10
+
+-- Referencia al Remoto del Farm
+local farmRemote = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Networking"):WaitForChild("RE/Events/CollectEventSpawnable")
+
+-- --- CREACIÓN DE LA UI ---
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RoLuaMegaGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 200, 0, 260) -- Ajustado para 3 botones + Input
+mainFrame.Position = UDim2.new(0.5, -100, 0.3, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+mainFrame.Active = true
+mainFrame.Draggable = true 
+mainFrame.Parent = screenGui
+Instance.new("UICorner", mainFrame)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 35)
+title.Text = "RoLua Multi-Hack"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.Parent = mainFrame
+
+-- Función para crear botones rápido
+local function createMenuButton(text, pos, color)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.85, 0, 0, 35)
+    btn.Position = pos
+    btn.BackgroundColor3 = color
+    btn.Text = text
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.Parent = mainFrame
+    Instance.new("UICorner", btn)
+    return btn
+end
+
+local btnHitbox = createMenuButton("Hitbox: OFF", UDim2.new(0.075, 0, 0.15, 0), Color3.fromRGB(180, 40, 40))
+local btnESP = createMenuButton("ESP: OFF", UDim2.new(0.075, 0, 0.32, 0), Color3.fromRGB(180, 40, 40))
+local btnFarm = createMenuButton("Auto Farm: OFF", UDim2.new(0.075, 0, 0.49, 0), Color3.fromRGB(180, 40, 40))
+
+local sizeInput = Instance.new("TextBox")
+sizeInput.Size = UDim2.new(0.85, 0, 0, 35)
+sizeInput.Position = UDim2.new(0.075, 0, 0.66, 0)
+sizeInput.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+sizeInput.Text = "Tamaño: 10"
+sizeInput.TextColor3 = Color3.new(1, 1, 1)
+sizeInput.Font = Enum.Font.Gotham
+sizeInput.Parent = mainFrame
+Instance.new("UICorner", sizeInput)
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 30, 0, 30)
+minBtn.Position = UDim2.new(1, -35, 0, 5)
+minBtn.Text = "_"
+minBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+minBtn.TextColor3 = Color3.new(1, 1, 1)
+minBtn.Parent = mainFrame
+Instance.new("UICorner", minBtn)
+
+-- --- LÓGICA AUTO FARM (REY COLLECTOR) ---
+local function startFarming()
+    local RUNS = 30
+    local INTERVAL = 20
+    while activeFarm do
+        for i = 1, RUNS do
+            if not activeFarm then break end
+            pcall(function() farmRemote:FireServer() end)
+            task.wait(0.1)
+        end
+        if activeFarm then task.wait(INTERVAL) end
+    end
+end
+
+-- --- EVENTOS DE BOTONES ---
+
+btnHitbox.MouseButton1Click:Connect(function()
+    activeHitbox = not activeHitbox
+    btnHitbox.Text = activeHitbox and "Hitbox: ON" or "Hitbox: OFF"
+    btnHitbox.BackgroundColor3 = activeHitbox and Color3.fromRGB(40, 180, 40) or Color3.fromRGB(180, 40, 40)
+end)
+
+btnESP.MouseButton1Click:Connect(function()
+    activeESP = not activeESP
+    btnESP.Text = activeESP and "ESP: ON" or "ESP: OFF"
+    btnESP.BackgroundColor3 = activeESP and Color3.fromRGB(40, 180, 40) or Color3.fromRGB(180, 40, 40)
+end)
+
+btnFarm.MouseButton1Click:Connect(function()
+    activeFarm = not activeFarm
+    btnFarm.Text = activeFarm and "Auto Farm: ON" or "Auto Farm: OFF"
+    btnFarm.BackgroundColor3 = activeFarm and Color3.fromRGB(40, 180, 40) or Color3.fromRGB(180, 40, 40)
+    if activeFarm then task.spawn(startFarming) end
+end)
+
+sizeInput.FocusLost:Connect(function()
+    local val = tonumber(sizeInput.Text:match("%d+"))
+    hitboxSize = math.clamp(val or 10, 1, 50)
+    sizeInput.Text = "Tamaño: " .. hitboxSize
+end)
+
+-- Minimizar
+local minimized = false
+minBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    mainFrame:TweenSize(minimized and UDim2.new(0, 200, 0, 40) or UDim2.new(0, 200, 0, 260), "Out", "Quad", 0.3, true)
+    btnHitbox.Visible = not minimized
+    btnESP.Visible = not minimized
+    btnFarm.Visible = not minimized
+    sizeInput.Visible = not minimized
+    minBtn.Text = minimized and "+" or "_"
+end)
+
+-- --- LOOP PRINCIPAL (HITBOX & ESP) ---
+RunService.RenderStepped:Connect(function()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= localPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local hrp = player.Character.HumanoidRootPart
+            
+            -- Hitbox
+            if activeHitbox then
+                hrp.Size = Vector3.new(hitboxSize, hitboxSize, hitboxSize)
+                hrp.Transparency = 0.7
+                hrp.BrickColor = BrickColor.new("Really blue")
+                hrp.CanCollide = false
+            else
+                hrp.Size = Vector3.new(2, 2, 1)
+                hrp.Transparency = 1
+            end
+            
+            -- ESP Clásico
+            local existingEsp = hrp:FindFirstChild("RoLuaESP")
+            if activeESP then
+                if not existingEsp then
+                    local esp = Instance.new("BoxHandleAdornment")
+                    esp.Name = "RoLuaESP"
+                    esp.Size = Vector3.new(4, 6, 4)
+                    esp.AlwaysOnTop = true
+                    esp.ZIndex = 5
+                    esp.Transparency = 0.6
+                    esp.Color3 = Color3.new(1, 0, 0)
+                    esp.Adornee = hrp
+                    esp.Parent = hrp
+                end
+            else
+                if existingEsp then existingEsp:Destroy() end
+            end
+        end
+    end
+end)
